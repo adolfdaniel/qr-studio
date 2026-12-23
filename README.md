@@ -44,6 +44,8 @@ Two limits to know about:
 - Quoted email addresses, such as `"a b"@example.com`, aren't supported.
 - Text is stored as UTF-8 without an ECI marker. Some older scanners may show non-English text incorrectly.
 
+**Enlarged text.** With text at about 200% in a short desktop window, such as 1280 x 720, the message shown after an export or a failed copy can cover part of a neighbouring export button. You can still click the button, and moving keyboard focus to it brings it fully into view. Changing the design clears the message.
+
 ## Development
 
 You need Node 26 LTS. With [nvm](https://github.com/nvm-sh/nvm):
