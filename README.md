@@ -44,7 +44,10 @@ Two limits to know about:
 - Quoted email addresses, such as `"a b"@example.com`, aren't supported.
 - Text is stored as UTF-8 without an ECI marker. Some older scanners may show non-English text incorrectly.
 
-**Enlarged text.** With text at about 200% in a short desktop window, such as 1280 x 720, the message shown after an export or a failed copy can cover part of a neighbouring export button. You can still click the button, and moving keyboard focus to it brings it fully into view. Changing the design clears the message.
+**Enlarged text**
+
+- With text at about 200% in a short desktop window, the message shown after an export or a failed copy can cover part of a neighbouring export button or PNG size option. You can still click them, and moving keyboard focus to one brings it into view. Changing the design clears the message.
+- In WebKit, the engine Safari uses, with text at about 150% or more in a narrow window (up to tablet width), tabbing backwards can leave the focused control partly or fully hidden under the preview. Scroll to bring it into view.
 
 ## Development
 
