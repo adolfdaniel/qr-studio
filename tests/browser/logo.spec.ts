@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
 import {
-  addLogo, chooseLogo, colourAt, download, enterText, live, makePng, PASS, pixels, pngUrl, preview, scan, svgUrl,
+  actionStatus, addLogo, chooseLogo, colourAt, download, enterText, makePng, PASS, pixels, pngUrl, preview, scan, svgUrl,
 } from './helpers.ts'
 
 const SIDE = 1024
@@ -40,7 +40,7 @@ test('a wide image is centred with its proportions in the preview, SVG and PNG, 
   }
 
   await page.getByRole('button', { name: 'Remove image' }).click()
-  await expect(live(page)).toHaveText(/Centre image removed|Read correctly/)
+  await expect(actionStatus(page)).toHaveText('Centre image removed.')
   await expect(page.getByLabel(/Choose or drop an image/)).toBeFocused()
   expect((await download(page, 'Download SVG')).data.toString()).not.toContain('<image')
 })
@@ -83,6 +83,85 @@ test('unsupported, damaged and huge files are explained, and the current image s
   expect((await download(page, 'Download SVG')).data.toString()).toBe(before)
 })
 
+test.describe('damaged photos', () => {
+  const DAMAGED = "This image couldn't be read. It may be damaged. Try another file."
+  const photos: Record<string, Buffer> = {}
+
+  // Always made in Chromium, because WebKit cannot write WebP.
+  test.beforeAll(async () => {
+    const browser = await chromium.launch()
+    const page = await browser.newPage()
+    for (const [type, side] of [['png', 640], ['jpeg', 640], ['webp', 640], ['jpeg', 96]] as const) {
+      const base64 = await page.evaluate(([type, side]) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = side
+        canvas.height = side * 0.75
+        const context = canvas.getContext('2d')!
+        for (let i = 0; i < 400; i++) {
+          context.fillStyle = `hsl(${i * 37} 80% ${30 + (i % 50)}%)`
+          context.fillRect((i * 97) % side, (i * 61) % side, 60, 45)
+        }
+        return canvas.toDataURL(`image/${type}`, 0.9).split(',')[1]
+      }, [type, side] as const)
+      photos[side === 96 ? 'thumbnail' : type] = Buffer.from(base64, 'base64')
+    }
+    await browser.close()
+
+    // Cameras store a small complete JPEG inside the metadata of the large one.
+    const metadata = Buffer.concat([Buffer.from('\xff\xe1\0\0Exif\0\0', 'latin1'), photos.thumbnail])
+    metadata.writeUInt16BE(metadata.length - 2, 2)
+    photos.camera = Buffer.concat([photos.jpeg.subarray(0, 2), metadata, photos.jpeg.subarray(2)])
+  })
+
+  for (const type of ['png', 'jpeg', 'webp', 'camera']) {
+    test(`${type}: whole files are accepted, cut-off ones keep the current image`, async ({ page }) => {
+      const photo = photos[type]
+      expect(photo.length).toBeGreaterThan(5000)
+      const current = page.locator('.dropzone img')
+      await chooseLogo(page, photo)
+      await expect(current).toBeVisible()
+      await expect(page.locator('#logo-error')).toHaveCount(0)
+      const before = (await current.getAttribute('src'))!
+
+      for (const share of [0.05, 0.3, 0.6, 0.99]) {
+        await chooseLogo(page, photo.subarray(0, photo.length * share))
+        await expect(page.locator('#logo-error'), `${share}`).toHaveText(DAMAGED)
+        await expect(current).toHaveAttribute('src', before)
+        await chooseLogo(page, makePng(5, 5)) // Clears the message, so the next one is new.
+        await expect(page.locator('#logo-error')).toHaveCount(0)
+        await chooseLogo(page, photo)
+        await expect(current).toHaveAttribute('src', before)
+      }
+
+      await chooseLogo(page, Buffer.concat([photo, Buffer.from('extra bytes at the end')]))
+      await expect(actionStatus(page)).toHaveText('Centre image added.')
+      await expect(page.locator('#logo-error')).toHaveCount(0)
+    })
+  }
+
+  test('png: flipped bytes are noticed', async ({ page }) => {
+    for (const share of [0.3, 0.6, 0.9]) {
+      const damaged = Buffer.from(photos.png)
+      damaged[Math.floor(damaged.length * share)] ^= 0xff
+      await page.reload()
+      await chooseLogo(page, damaged)
+      await expect(page.locator('#logo-error'), `${share}`).toHaveText(DAMAGED)
+      await expect(page.locator('.dropzone img')).toHaveCount(0)
+    }
+  })
+})
+
+test('an SVG with embedded HTML is refused with the reason', async ({ page }) => {
+  await addLogo(page)
+  const before = await page.locator('.dropzone img').getAttribute('src')
+  await chooseLogo(page, svgFile('<foreignObject width="50" height="50"><p xmlns="http://www.w3.org/1999/xhtml">Hi</p></foreignObject>'), 'html.svg')
+  await expect(page.locator('#logo-error')).toHaveText(
+    "SVG files with embedded HTML (foreignObject) aren't supported. Export it again as a plain SVG, or use a PNG.")
+  await expect(page.locator('.dropzone img')).toHaveAttribute('src', before!)
+  await chooseLogo(page, svgFile('<!-- foreignObject --><rect width="100" height="100"/>'), 'plain.svg')
+  await expect(page.locator('#logo-error')).toHaveCount(0)
+})
+
 test('type comes from the content, not the file name', async ({ page }) => {
   await chooseLogo(page, svgFile('<rect width="100" height="100" fill="#f0f"/>'), 'photo.jpg', 'image/jpeg')
   await expect(page.getByText('Replace image')).toBeVisible()
@@ -103,9 +182,8 @@ test('an uploaded SVG cannot run scripts or load anything, and none of it reache
     <image href="https://evil.example/pixel.png" width="10" height="10"/>
     <use href="https://evil.example/sprite.svg#a"/>
     <a href="javascript:alert(1)"><text y="50">hi</text></a>
-    <foreignObject width="50" height="50"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://evil.example/frame"></iframe></foreignObject>
   `), 'evil.svg', 'image/svg+xml')
-  await expect(page.locator('#logo-error').or(page.getByText('Replace image'))).toBeVisible()
+  await expect(page.getByText('Replace image')).toBeVisible()
   await expect(scan(page)).toHaveText(PASS)
   const svg = (await download(page, 'Download SVG')).data.toString()
   expect(svg).not.toMatch(/script|evil|foreignObject|javascript|onload|onclick|<style|<use/i)

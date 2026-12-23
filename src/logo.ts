@@ -1,3 +1,4 @@
+import { detectType, isComplete } from './imageFile.ts'
 import type { LogoImage } from './types.ts'
 
 const MEGABYTE = 1024 * 1024
@@ -9,14 +10,6 @@ const STORED_SIDE = 1024
 export class LogoError extends Error {}
 
 const UNREADABLE = "This image couldn't be read. It may be damaged. Try another file."
-
-/** Trusts the file's content, not its name. */
-function detectType(bytes: Uint8Array): 'raster' | 'svg' | null {
-  const ascii = String.fromCharCode(...bytes.subarray(0, 12))
-  if (ascii.startsWith('\x89PNG\r\n\x1a\n') || ascii.startsWith('\xff\xd8\xff')) return 'raster'
-  if (ascii.startsWith('RIFF') && ascii.endsWith('WEBP')) return 'raster'
-  return /<svg[\s>]/i.test(new TextDecoder().decode(bytes)) ? 'svg' : null
-}
 
 function svgSize(root: Element): [width: number, height: number] | null {
   const viewBox = (root.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
@@ -37,6 +30,10 @@ function prepareSvg(source: string) {
   const root = parsed.documentElement
   if (parsed.querySelector('parsererror') || root.localName !== 'svg' || root.namespaceURI !== 'http://www.w3.org/2000/svg') {
     throw new LogoError(UNREADABLE)
+  }
+  // Browsers refuse to redraw these, or leave the HTML out.
+  if (parsed.getElementsByTagNameNS('*', 'foreignObject').length) {
+    throw new LogoError("SVG files with embedded HTML (foreignObject) aren't supported. Export it again as a plain SVG, or use a PNG.")
   }
   const size = svgSize(root)
   if (!size) throw new LogoError('This SVG has no size. Add a viewBox, or use a PNG instead.')
@@ -71,6 +68,9 @@ export async function readLogo(file: File): Promise<LogoImage> {
   const type = detectType(bytes)
   if (!type) throw new LogoError('Choose a PNG, JPEG, WebP or SVG image.')
   if (type === 'svg' && file.size > MEGABYTE) throw new LogoError('This SVG is over 1 MB. Simplify it, or use a PNG instead.')
+
+  // Browsers draw a damaged photo as far as it goes, so an <img> alone would accept half an image.
+  if (type !== 'svg' && !isComplete(type, bytes)) throw new LogoError(UNREADABLE)
 
   const svg = type === 'svg' ? prepareSvg(new TextDecoder().decode(bytes)) : null
   const url = URL.createObjectURL(svg ? svg.blob : file)

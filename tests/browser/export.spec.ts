@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { roleMap } from '../../src/matrix.ts'
 import { logoBox, underPlate } from '../../src/render.ts'
 import { decodePng } from '../decode.ts'
-import { addLogo, download, enterText, exportButtons, live, pick, preview, screenshotSvg } from './helpers.ts'
+import { addLogo, download, actionStatus, enterText, exportButtons, pick, preview, screenshotSvg } from './helpers.ts'
 
 const CANCELLED = 'Export cancelled because the design changed.'
 
@@ -108,8 +108,8 @@ test.describe('decoded by an independent reader', () => {
     const references = [...svg.matchAll(/(?:href|src)="([^"]*)"|url\(([^)]*)\)/g)].map(([, link, url]) => link ?? url)
     expect(references.length).toBeGreaterThan(0)
     for (const reference of references) expect(reference).toMatch(/^(#\w+|data:image\/png;base64,[A-Za-z0-9+/=]+)$/)
-    await expect(live(page)).toHaveText(/SVG downloaded|Read correctly/)
-    await expect(page.getByText('SVG downloaded.').first()).toBeVisible()
+    await expect(actionStatus(page)).toHaveText('SVG downloaded.')
+    await expect(page.locator('.export .result')).toHaveText('SVG downloaded.')
   })
 })
 
@@ -203,7 +203,7 @@ test.describe('clipboard and delayed exports', () => {
         await expect(preview(page)).toHaveCount(value ? 1 : 0)
         await release(page)
         await expect(outcome(page)).toHaveText(CANCELLED)
-        await expect(live(page)).toHaveText(new RegExp(`${CANCELLED}|Read correctly`))
+        await expect(actionStatus(page)).toHaveText(CANCELLED)
         await page.waitForTimeout(200)
         expect(downloads).toHaveLength(0)
         expect(await images(page)).toBe(0)

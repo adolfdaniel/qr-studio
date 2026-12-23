@@ -11,6 +11,8 @@ const TIMEOUT_MS = 5000
 // Held exactly level, jsQR often mistakes data for a corner when the corners are styled.
 // A camera never holds a code that level, so try a few angles, like a hand would.
 const ANGLES = [0, 10, 20, 30]
+// One small, coarse picture blurs the details of styled corners and rescues most of the rest.
+const COARSE = { pixelsPerModule: 3, angle: 15 }
 
 let worker: Worker | null = null
 let lastId = 0
@@ -51,8 +53,13 @@ async function decode(image: ImageData): Promise<number[] | null> {
 
 async function check({ svg, payload, matrix }: Design, quietZone: number, isCurrent: () => boolean): Promise<Verdict> {
   try {
-    const pixels = Math.min(1600, Math.max(512, (matrix.size + 2 * quietZone) * 8))
-    for (const angle of ANGLES) {
+    const modules = matrix.size + 2 * quietZone
+    const pixels = Math.min(1600, Math.max(512, modules * 8))
+    const attempts = [
+      ...ANGLES.map((angle) => ({ pixels, angle })),
+      { pixels: modules * COARSE.pixelsPerModule, angle: COARSE.angle },
+    ]
+    for (const { pixels, angle } of attempts) {
       if (!isCurrent()) break
       const { context, side } = await rasterise(svg, pixels, '#ffffff', angle)
       const bytes = await decode(context.getImageData(0, 0, side, side))

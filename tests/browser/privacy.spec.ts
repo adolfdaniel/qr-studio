@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addLogo, download, enterText, PASS, pick, scan } from './helpers.ts'
+import { addLogo, download, enterText, PASS, pick, scan, stubClipboard } from './helpers.ts'
 
 test('a full session talks only to its own site and stores nothing', async ({ page, context, baseURL }) => {
   const requests: string[] = []
@@ -11,6 +11,7 @@ test('a full session talks only to its own site and stores nothing', async ({ pa
   page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) problems.push(message.text()) })
   page.on('pageerror', (error) => problems.push(error.message))
 
+  await stubClipboard(page)
   await page.goto('./')
   await pick(page, 'What should the code do?', 'Contact')
   await page.getByLabel('First name').fill('Private Person')
@@ -21,7 +22,7 @@ test('a full session talks only to its own site and stores nothing', async ({ pa
   await download(page, 'Download PNG')
   await download(page, 'Download SVG')
   await page.getByRole('button', { name: 'Copy PNG' }).click()
-  await expect(page.locator('.export .result')).toBeVisible()
+  await expect(page.locator('.export .result')).toHaveText('PNG copied.')
 
   const remote = requests.filter((url) => /^(https?|wss?):/.test(url))
   expect(remote.filter((url) => !url.startsWith(baseURL!))).toEqual([])

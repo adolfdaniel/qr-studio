@@ -113,6 +113,7 @@ footer {
 .sheet {
   height: var(--sticky-h);
   display: grid;
+  grid-template-columns: 100%;
   place-items: center;
   background: var(--sheet);
   border: 1px solid var(--rule);
@@ -121,7 +122,7 @@ footer {
 
 .trim {
   position: relative;
-  width: var(--code);
+  width: min(var(--code), 100%);
   aspect-ratio: 1;
 
   & > img, & > .placeholder { display: block; width: 100%; height: 100%; }
@@ -383,7 +384,12 @@ button {
 }
 
 @media (min-width: 60em) {
-  :root { --code: min(18rem, 32vh); --side: min(25rem, 36vw); }
+  :root {
+    --code: min(18rem, 32vh);
+    --side: min(25rem, 36vw);
+    /* Holds the crop marks. The limit stops enlarged text from squeezing the code. */
+    --margin: min(2.25rem, 4vw);
+  }
 
   .masthead {
     grid-template-columns: 1fr var(--side);
@@ -399,7 +405,7 @@ button {
     align-items: start;
   }
 
-  .sheet { height: auto; padding: 2.25rem; }
+  .sheet { height: auto; padding: var(--margin); }
   .export { padding-bottom: 0.5rem; }
 }
 
@@ -409,16 +415,18 @@ button {
   .section { grid-template-columns: 7.5rem minmax(0, 1fr); }
 }
 
+/* The whole proof stays in view when it fits. Otherwise only the sheet does, and the notes and
+   export scroll with the page, so no control is ever stuck out of reach. */
 @media (min-width: 60em) and (min-height: 45em) {
-  /* The padding leaves room for focus outlines inside the scrolling area. */
-  .proof {
+  .proof { position: relative; align-self: stretch; }
+  .proof.fits { position: sticky; top: 0.5rem; align-self: start; }
+  .proof:not(.fits) .sheet {
     position: sticky;
     top: 0.5rem;
-    max-height: calc(100vh - 1rem);
-    overflow-y: auto;
-    padding: 0.5rem;
-    margin: -0.5rem;
+    z-index: 1;
+    box-shadow: 0 -0.5rem var(--paper);
   }
+  html:has(.proof:not(.fits)) { scroll-padding-top: calc(var(--code) + 2 * var(--margin) + 1.5rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {

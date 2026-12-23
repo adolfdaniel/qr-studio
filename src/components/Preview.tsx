@@ -1,14 +1,17 @@
 import { useLayoutEffect, useRef } from 'react'
 import { finderPath } from '../render.ts'
+import { failureAdvice } from '../safety.ts'
 import type { Design, Style } from '../types.ts'
 import type { ScanStatus } from '../useScanCheck.ts'
 
-export const scanText: Record<ScanStatus, string> = {
+const scanText: Record<Exclude<ScanStatus, 'fail'>, string> = {
   checking: 'Checking…',
   pass: "Read correctly by this browser's built-in check. Test with your own phone before printing.",
-  fail: "Our check couldn't read this design. Try more contrast or a smaller logo.",
   unavailable: "The check couldn't run. This design is untested.",
 }
+
+export const describeScan = (scan: ScanStatus, design: Design, style: Style, hasLogo: boolean) =>
+  scan === 'fail' ? failureAdvice(design, style, hasLogo) : scanText[scan]
 
 const marks: Record<ScanStatus, string> = {
   checking: 'M4 10h.01M10 10h.01M16 10h.01',
@@ -27,10 +30,16 @@ function CodeImage({ svg }: { svg: string }) {
   return <img ref={image} alt="Preview of your QR code" />
 }
 
-type Props = { design: Design | null; style: Style; scan: ScanStatus | null; needsFix: boolean }
+type SheetProps = { design: Design | null; style: Style }
+type NotesProps = SheetProps & {
+  scan: ScanStatus | null
+  scanMessage: string | null
+  /** What to do while there is no code. */
+  prompt: string
+}
 
 /** The crop marks sit on the edge of the exported image, quiet zone included. */
-export function ProofSheet({ design, style }: Pick<Props, 'design' | 'style'>) {
+export function ProofSheet({ design, style }: SheetProps) {
   return (
     <div className="sheet">
       <div className={design && !style.background ? 'trim see-through' : 'trim'}>
@@ -47,12 +56,12 @@ export function ProofSheet({ design, style }: Pick<Props, 'design' | 'style'>) {
   )
 }
 
-export function ProofNotes({ design, style, scan, needsFix }: Props) {
+export function ProofNotes({ design, style, scan, scanMessage, prompt }: NotesProps) {
   if (!design) {
     return (
       <div className="notes">
         <p className="slug">No code yet</p>
-        <p>{needsFix ? 'Fix the content to see your code.' : 'Fill in the content to see your code.'}</p>
+        <p>{prompt}</p>
       </div>
     )
   }
@@ -73,7 +82,7 @@ export function ProofNotes({ design, style, scan, needsFix }: Props) {
       {scan && (
         <p className={`scan ${scan}`}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d={marks[scan]} /></svg>
-          <span>{scanText[scan]}</span>
+          <span>{scanMessage}</span>
         </p>
       )}
       {warnings.length > 0 && (

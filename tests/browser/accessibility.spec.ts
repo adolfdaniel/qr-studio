@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { addLogo, enterText, expectFitsWidth, FAIL, live, PASS, pick, preview, scan } from './helpers.ts'
+import { actionStatus, addLogo, enterText, expectFitsWidth, PASS, pick, preview, scan } from './helpers.ts'
 
 async function expectNoSeriousIssues(page: Page, state: string) {
   const { violations } = await new AxeBuilder({ page }).analyze()
@@ -27,7 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByLabel('Start colour', { exact: true }).fill('#fafafa')
     await page.getByLabel('End colour', { exact: true }).fill('#fafafa')
     await page.getByLabel('Corner colour', { exact: true }).fill('#fafafa')
-    await expect(scan(page)).toHaveText(FAIL)
+    await expect(scan(page)).toHaveText("Our check couldn't read this design. Try more contrast or a smaller logo, then test with your phone.")
     await page.getByLabel('Transparent background').check()
     await expectNoSeriousIssues(page, 'failed check')
 
@@ -72,7 +72,7 @@ test('the whole flow works with only a keyboard', async ({ page }) => {
   const downloaded = page.waitForEvent('download')
   await page.keyboard.press('Enter')
   await downloaded
-  await expect(live(page)).toHaveText('PNG downloaded.')
+  await expect(actionStatus(page)).toHaveText('PNG downloaded.')
   await expect(page.getByRole('button', { name: 'Download PNG' })).toBeFocused()
 })
 

@@ -3,16 +3,19 @@ import { ContentForm } from './components/ContentForm.tsx'
 import { DesignControls } from './components/DesignControls.tsx'
 import { ExportPanel } from './components/ExportPanel.tsx'
 import { LogoControls } from './components/LogoControls.tsx'
-import { ProofNotes, ProofSheet, scanText } from './components/Preview.tsx'
+import { describeScan, ProofNotes, ProofSheet } from './components/Preview.tsx'
 import { capacityError, createMatrix } from './matrix.ts'
 import { buildPayload } from './payload.ts'
 import { placeLogo, renderSvg } from './render.ts'
 import { designWarnings } from './safety.ts'
 import {
   defaultLogoOptions, defaultStyle, emptyContent,
-  type Content, type Design, type Logo, type LogoImage, type LogoOptions, type Style,
+  type Content, type ContentType, type Design, type Logo, type LogoImage, type LogoOptions, type Style,
 } from './types.ts'
+import { useFitsWindow } from './useFitsWindow.ts'
 import { useScanCheck } from './useScanCheck.ts'
+
+const ANNOUNCE_DELAY_MS = 500
 
 type State = {
   content: Content
@@ -20,6 +23,8 @@ type State = {
   logo: Logo | null
   /** Once chosen by hand, adding an image no longer changes the correction level. */
   levelChosen: boolean
+  /** Types whose fields were edited. The others are still blank, so nothing in them is missing yet. */
+  started: ReadonlySet<ContentType>
   revision: number
 }
 
@@ -30,13 +35,18 @@ type Action =
   | { type: 'logo-options'; change: Partial<LogoOptions> }
   | { type: 'logo-removed' }
 
-const initialState: State = { content: emptyContent, style: defaultStyle, logo: null, levelChosen: false, revision: 0 }
+const initialState: State = {
+  content: emptyContent, style: defaultStyle, logo: null, levelChosen: false, started: new Set(), revision: 0,
+}
 
 function change(state: State, action: Action): State {
   const { style, logo, levelChosen } = state
   switch (action.type) {
-    case 'content':
-      return { ...state, content: action.content }
+    case 'content': {
+      const { content } = action
+      const switched = content.type !== state.content.type
+      return { ...state, content, started: switched ? state.started : new Set(state.started).add(content.type) }
+    }
     case 'style':
       return { ...state, style: { ...style, ...action.change }, levelChosen: levelChosen || 'ecl' in action.change }
     case 'logo-loaded':
@@ -55,10 +65,18 @@ function change(state: State, action: Action): State {
 const reducer = (state: State, action: Action & { revision: number }): State =>
   ({ ...change(state, action), revision: action.revision })
 
+/** `id` makes a repeated message count as new. */
+function useAnnouncer() {
+  const [message, setMessage] = useState({ text: '', id: 0 })
+  const announce = useCallback((text: string) => setMessage(({ id }) => ({ text, id: id + 1 })), [])
+  return [<span key={message.id}>{message.text}</span>, announce] as const
+}
+
 export function App() {
-  const [{ content, style, logo, levelChosen, revision }, dispatch] = useReducer(reducer, initialState)
-  const [announcement, setAnnouncement] = useState({ text: '', id: 0 })
-  const announce = useCallback((text: string) => setAnnouncement(({ id }) => ({ text, id: id + 1 })), [])
+  const [{ content, style, logo, levelChosen, started, revision }, dispatch] = useReducer(reducer, initialState)
+  // Separate, so a scan result cannot replace "PNG downloaded." before it is read out.
+  const [codeMessage, announceCode] = useAnnouncer()
+  const [actionMessage, announceAction] = useAnnouncer()
 
   // Changes before React renders, so a running export can never miss an edit.
   const latest = useRef(0)
@@ -89,16 +107,25 @@ export function App() {
   }, [payload, matrix, style, logo, revision])
 
   const scan = useScanCheck(design, style.quietZone)
+  const scanMessage = scan && design && describeScan(scan, design, style, !!logo)
   useEffect(() => {
-    if (scan && scan !== 'checking') announce(scanText[scan])
-  }, [scan, announce])
+    if (scanMessage && scan !== 'checking') announceCode(scanMessage)
+  }, [scan, scanMessage, announceCode])
 
-  // Announced once when the code goes away, not on every keystroke.
-  const hasDesign = !!design
-  const edited = revision > 0
+  let prompt = 'Fill in the content to see your code.'
+  if (tooLong) prompt = 'The content is too long for this correction level.'
+  else if (!payload.ok && started.has(content.type)) prompt = Object.values(payload.errors).join(' ')
+
+  const announcedPrompt = design || !revision ? null : prompt
   useEffect(() => {
-    if (edited && !hasDesign) announce('No code yet. Check the content.')
-  }, [edited, hasDesign, announce])
+    if (!announcedPrompt) return
+    // Waits for a pause in typing, because some messages count the characters.
+    const timer = setTimeout(() => announceCode(`No code yet. ${announcedPrompt}`), ANNOUNCE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [announcedPrompt, announceCode])
+
+  const proof = useRef<HTMLDivElement>(null)
+  const fits = useFitsWindow(proof)
 
   return (
     <>
@@ -130,20 +157,20 @@ export function App() {
             onLoad={(image) => edit({ type: 'logo-loaded', image })}
             onChange={(next) => edit({ type: 'logo-options', change: next })}
             onRemove={() => edit({ type: 'logo-removed' })}
-            announce={announce}
+            announce={announceAction}
           />
         </div>
         {/* On small screens CSS moves the sheet above the controls. It holds nothing focusable. */}
-        <div className="proof">
+        <div ref={proof} className={fits ? 'proof fits' : 'proof'}>
           <ProofSheet design={design} style={style} />
-          <ProofNotes design={design} style={style} scan={scan} needsFix={edited && !payload.ok || !!tooLong} />
+          <ProofNotes design={design} style={style} scan={scan} scanMessage={scanMessage} prompt={prompt} />
           <ExportPanel
             design={design}
             revision={revision}
             quietZone={style.quietZone}
             isCurrent={(candidate) => latest.current === candidate}
             latestRevision={() => latest.current}
-            announce={announce}
+            announce={announceAction}
           />
         </div>
       </main>
@@ -153,7 +180,8 @@ export function App() {
         <p>Open source under the MIT licence. <a href={`${import.meta.env.BASE_URL}THIRD-PARTY-NOTICES.txt`}>Third-party notices</a></p>
       </footer>
 
-      <div className="visually-hidden" role="status"><span key={announcement.id}>{announcement.text}</span></div>
+      <div className="visually-hidden" role="status" aria-label="Code status">{codeMessage}</div>
+      <div className="visually-hidden" role="status" aria-label="Action status">{actionMessage}</div>
     </>
   )
 }

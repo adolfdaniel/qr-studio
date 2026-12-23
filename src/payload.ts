@@ -4,7 +4,11 @@ const encoder = new TextEncoder()
 const byteLength = (text: string) => encoder.encode(text).length
 
 const INVALID_EMAIL = 'Enter a full email address, like name@example.com.'
+const BYTES_NOTE = 'Accented and non-Latin characters count as more than one.'
 const LOCAL_NUMBER_HINT = 'Add + and the country code so this works from other countries.'
+
+/** In +44 (0)20 the (0) is only dialled inside the country, so the full number must not contain it. */
+const trunkZero = /^([\s(]*\+\s*\d{1,3}[\s).\p{Pd}]*)\(\s*0\s*\)/u
 
 type Check = { value: string; error?: string; hint?: string }
 
@@ -26,7 +30,7 @@ function checkPhone(input: string): Check {
   if (/\d.*[x#,]/is.test(input)) {
     return { value: input, error: "Extensions aren't supported. Enter the main number only." }
   }
-  const value = input.replace(/[\s()[\].\p{Pd}]/gu, '')
+  const value = input.replace(trunkZero, '$1').replace(/[\s()[\].\p{Pd}]/gu, '')
   if (!/^\+?\d{3,15}$/.test(value)) {
     return { value, error: 'Enter a phone number with 3 to 15 digits, like +44 20 7946 0000.' }
   }
@@ -76,12 +80,12 @@ export function buildPayload(content: Content): PayloadResult {
         const { ssid, security, password, hidden } = content.wifi
         const ssidBytes = byteLength(ssid)
         if (!ssidBytes) errors.ssid = 'Enter the network name.'
-        else if (ssidBytes > 32) errors.ssid = `Network names can be up to 32 bytes. This one is ${ssidBytes}.`
+        else if (ssidBytes > 32) errors.ssid = `Network names can be up to 32 bytes. This one is ${ssidBytes}. ${BYTES_NOTE}`
         const passwordBytes = byteLength(password)
-        if (security === 'WPA' && !/^[0-9a-f]{64}$/i.test(password) && (passwordBytes < 8 || passwordBytes > 63)) {
-          errors.password = 'Enter a password of 8 to 63 characters, or a 64-digit hex key.'
+        if (security !== 'nopass' && !password) errors.password = 'Enter the network password.'
+        else if (security === 'WPA' && !/^[0-9a-f]{64}$/i.test(password) && (passwordBytes < 8 || passwordBytes > 63)) {
+          errors.password = `WPA passwords need 8 to 63 bytes, or exactly 64 hex digits. This one is ${passwordBytes} bytes. ${BYTES_NOTE}`
         }
-        if (security === 'WEP' && !password) errors.password = 'Enter the network password.'
         return `WIFI:T:${security};S:${escapeWifi(ssid)};` +
           (security === 'nopass' ? '' : `P:${escapeWifi(password)};`) + (hidden ? 'H:true;;' : ';')
       }

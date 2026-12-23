@@ -4,12 +4,14 @@ import { crc32, deflateSync } from 'node:zlib'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 export const PASS = "Read correctly by this browser's built-in check. Test with your own phone before printing."
-export const FAIL = "Our check couldn't read this design. Try more contrast or a smaller logo."
+export const FAIL_CONTRAST = "Our check couldn't read this design. Try more contrast, then test with your phone."
 export const UNAVAILABLE = "The check couldn't run. This design is untested."
 
 export const preview = (page: Page) => page.getByAltText('Preview of your QR code')
 export const scan = (page: Page) => page.locator('.scan')
-export const live = (page: Page) => page.getByRole('status')
+/** What a screen reader is told about the code, and about exports and images. */
+export const codeStatus = (page: Page) => page.getByRole('status', { name: 'Code status' })
+export const actionStatus = (page: Page) => page.getByRole('status', { name: 'Action status' })
 export const exportButtons = (page: Page) =>
   ['Download PNG', 'Download SVG', 'Copy PNG'].map((name) => page.getByRole('button', { name }))
 
@@ -68,6 +70,27 @@ export async function chooseLogo(page: Page, buffer: Buffer, name = 'logo.png', 
 export async function addLogo(page: Page, buffer = makePng(120, 120)) {
   await chooseLogo(page, buffer)
   await expect(page.getByText('Replace image')).toBeVisible()
+}
+
+/** Stands in for the clipboard, so a test cannot replace what the user copied. */
+export const stubClipboard = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { write: async ([item]: ClipboardItem[]) => { await item.getType('image/png') } },
+  })
+})
+
+/** The most warnings a design can have at once: "inverted" needs a background and "transparent" needs none. */
+export async function showAllWarnings(page: Page) {
+  await addLogo(page)
+  await page.getByLabel('Image size').fill('30')
+  await page.getByLabel('Image padding').fill('2')
+  await pick(page, 'Dots', 'Dots')
+  await pick(page, 'Error correction', 'L, low')
+  await page.getByLabel('Transparent background').check()
+  await page.getByLabel('Quiet zone').fill('0')
+  await page.getByLabel('Code colour', { exact: true }).fill('#fafafa')
+  await expect(page.locator('.scan.fail')).toBeVisible()
+  await expect(page.locator('.warnings li')).toHaveCount(4)
 }
 
 /** Draws images side by side in the page and returns their RGBA pixels. */

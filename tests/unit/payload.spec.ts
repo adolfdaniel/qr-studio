@@ -52,6 +52,14 @@ test('Wi-Fi limits are measured in bytes', () => {
   }
 })
 
+test('the Wi-Fi password limit is stated in bytes', () => {
+  // 32 characters, but 64 bytes.
+  expect(errors('wifi', { ssid: 'n', password: 'é'.repeat(32) }).password).toBe(
+    'WPA passwords need 8 to 63 bytes, or exactly 64 hex digits. This one is 64 bytes. Accented and non-Latin characters count as more than one.')
+  expect(errors('wifi', { ssid: 'n', password: 'é'.repeat(31) })).toEqual({})
+  expect(errors('wifi', { ssid: 'n' })).toEqual({ password: 'Enter the network password.' })
+})
+
 test('contact card', () => {
   expect(text('contact', {
     firstName: 'Zoë; "Z"', lastName: 'O\\Neil, Jr', organisation: 'Smith, Sons; Co', title: 'Line 1\nLine 2',
@@ -108,6 +116,25 @@ test('phone numbers', () => {
   })
   for (const number of ['', '12', '1'.repeat(16), '++123', '1+23', 'call me', '*100']) {
     expect(errors('phone', { number }), number).toHaveProperty('number')
+  }
+})
+
+test('a bracketed (0) after the country code is dropped, and no other zero', () => {
+  for (const [number, expected] of [
+    ['+44 (0)20 7946 0958', '+442079460958'],
+    ['+44(0)20 7946 0958', '+442079460958'],
+    ['+44-( 0 )-20-7946-0958', '+442079460958'],
+    ['(+44) (0) 20 7946 0958', '+442079460958'],
+    ['+353 (0)1 234 5678', '+35312345678'],
+    ['+39 06 1234 5678', '+390612345678'],
+    ['+39 (06) 1234 5678', '+390612345678'],
+    ['+44 20 (0)946 0958', '+442009460958'],
+    ['(020) 7946 0958', '02079460958'],
+    ['(0)20 7946 0958', '02079460958'],
+  ]) {
+    expect(text('phone', { number }), number).toBe(`tel:${expected}`)
+    expect(text('sms', { number }), number).toBe(`sms:${expected}`)
+    expect(text('contact', { firstName: 'A', phone: number }), number).toContain(`TEL:${expected}\r\n`)
   }
 })
 

@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { addLogo, enterText, expectFitsWidth, pick } from './helpers.ts'
+import { addLogo, enterText, expectFitsWidth, pick, showAllWarnings } from './helpers.ts'
 
-for (const [width, height] of [[320, 640], [320, 400], [640, 360], [1280, 500]]) {
+for (const [width, height] of [[320, 640], [320, 400], [640, 360], [1280, 500], [1280, 720], [1440, 900]]) {
   for (const textSize of [100, 200]) {
     test(`focused controls stay in view at ${width}×${height}, text ${textSize}%`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await page.goto('./')
       await enterText(page, 'https://example.com')
-      await addLogo(page)
+      if (height >= 720) await showAllWarnings(page)
+      else await addLogo(page)
       await pick(page, 'Code colour style', 'Linear gradient')
       await page.getByLabel('Separate corner colour').check()
       await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%` }, textSize)

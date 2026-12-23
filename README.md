@@ -27,17 +27,20 @@ Two limits to know about:
 
 **Codes are static.** The content is stored in the image itself. You can't edit, expire or track a code after exporting it.
 
-**Test before you print.** The built-in check uses one decoder on a clean image, tried at a few angles. A pass doesn't promise that every phone will read the code, and it can occasionally fail a code that phones do read. The design warnings are cautious guidance, not a measure of how reliably a code scans.
+**Test before you print.** The built-in check uses one decoder on a clean image, tried at a few angles and two sizes. A pass doesn't promise that every phone will read the code, and it can occasionally fail a code that phones do read. The design warnings are cautious guidance, not a measure of how reliably a code scans.
 
 **Images**
 
 - Files can be up to 5 MB, 8192 px on a side and 40 megapixels. SVG files can be up to 1 MB and need a `viewBox` or a size.
-- An SVG is turned into a picture before use. Its scripts never run, and linked files don't load.
+- An SVG is turned into a picture before use. Its scripts never run, and linked files don't load. SVG files with embedded HTML (`foreignObject`) aren't supported.
+- Cut-off PNG, JPEG and WebP files are refused, and so are PNG files with changed bytes. JPEG and WebP have no checksums, so damage inside their picture data can go unnoticed. Check the preview.
 - A circle can crop the corners of an image.
 
 **Content**
 
 - Local phone numbers are used as you enter them, without `phone-context`, so they may not work from other countries. Start with `+` and the country code to avoid that. Extensions aren't supported.
+- In a number like `+44 (0)20 7946 0958`, the `(0)` is left out, because it is only dialled inside the country. In the few countries that keep the zero, such as Italy, enter it without brackets.
+- Wi-Fi names can be up to 32 bytes and WPA passwords 8 to 63 bytes, or exactly 64 hex digits. Accented and non-Latin characters count as more than one byte.
 - Quoted email addresses, such as `"a b"@example.com`, aren't supported.
 - Text is stored as UTF-8 without an ECI marker. Some older scanners may show non-English text incorrectly.
 

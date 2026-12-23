@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { designWarnings, isPngTooSmall } from '../../src/safety.ts'
+import { designWarnings, failureAdvice, isPngTooSmall } from '../../src/safety.ts'
+import { createMatrix } from '../../src/matrix.ts'
 import { defaultStyle, type Style } from '../../src/types.ts'
 
 const ids = (style: Partial<Style>, share = 0) => designWarnings({ ...defaultStyle, ...style }, share).map(({ id }) => id)
@@ -50,4 +51,26 @@ test('the logo warning makes no claim about remaining capacity', () => {
 test('PNG size threshold', () => {
   expect(isPngTooSmall(512, 120, 4)).toBe(false) // exactly 4 px
   expect(isPngTooSmall(512, 121, 4)).toBe(true)
+})
+
+test('failure advice fits the design', () => {
+  const advice = (change: Partial<Style> = {}, { logo = false, text = 'hello' } = {}) => {
+    const style = { ...defaultStyle, ...change }
+    return failureAdvice({ matrix: createMatrix(text, style.ecl), warnings: designWarnings(style) }, style, logo)
+  }
+  const suggests = (ideas: string) => `Our check couldn't read this design. Try ${ideas}, then test with your phone.`
+  const pale = { kind: 'solid', color: '#eeeeee' } as const
+  const long = 'x'.repeat(400)
+
+  expect(advice()).toBe("Our check couldn't read this design, but it may still scan. Test it with your phone.")
+  expect(advice({}, { logo: true })).toBe(suggests('a smaller logo'))
+  expect(advice({ paint: pale })).toBe(suggests('more contrast'))
+  expect(advice({ paint: { kind: 'solid', color: '#ffffff' }, background: '#000000' })).toBe(suggests('a dark code on a light background'))
+  for (const shape of [{ dots: 'dot' }, { frame: 'circle' }, { centre: 'rounded' }] as const) {
+    expect(advice(shape)).toBe(suggests('simpler shapes'))
+  }
+  expect(advice({}, { text: long })).toBe(suggests('shorter content or a lower correction level'))
+  expect(advice({ ecl: 'L' }, { text: long })).toBe(suggests('shorter content'))
+  expect(advice({ paint: pale, dots: 'dot' }, { logo: true, text: long }))
+    .toBe(suggests('more contrast, a smaller logo, simpler shapes or shorter content'))
 })
