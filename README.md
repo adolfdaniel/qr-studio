@@ -2,7 +2,7 @@
 
 Make customised QR codes with an image in the middle, in your browser. No tracking, no ads, no account.
 
-Once published, the site is at `https://<owner>.github.io/qr-studio/`.
+Once published, the site is at `https://adolfdaniel.github.io/qr-studio/`.
 
 ## What it does
 

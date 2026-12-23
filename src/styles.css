@@ -367,7 +367,8 @@ button {
 }
 
 /* The longest message takes up room unseen, so an export never changes the height. While that room
-   is below the window, a message sticks to the bottom edge. ExportPanel keeps it off the buttons. */
+   is below the window, a message sticks to the bottom edge. ExportPanel keeps it off the buttons,
+   and stops it sticking where enlarged text makes it too tall. */
 .export-message {
   display: grid;
   margin-top: -0.625rem;
@@ -378,6 +379,8 @@ button {
   &::before { content: attr(data-longest); visibility: hidden; }
   &::before, & > * { grid-area: 1 / 1; }
   &:not(:empty) { position: sticky; z-index: 2; background: var(--paper); border-color: var(--edge); }
+  &[data-tight] { position: static; border-color: transparent; }
+  &[data-tight] > * { align-self: start; scroll-margin-bottom: 8px; }
 }
 
 .buttons {
@@ -447,7 +450,8 @@ button {
     z-index: 1;
     box-shadow: 0 -0.5rem var(--paper);
   }
-  html:has(.proof:not(.fits)) { scroll-padding-top: calc(var(--code) + 2 * var(--margin) + 1.5rem); }
+  /* --code + 2 * --margin + 1.5rem, in em because WebKit ignores the text size for rem here. */
+  html:has(.proof:not(.fits)) { scroll-padding-top: calc(min(18em, 32vh) + 2 * min(2.25em, 4vw) + 1.5em); }
 }
 
 @media (prefers-reduced-motion: reduce) {

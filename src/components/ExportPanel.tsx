@@ -35,9 +35,11 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
   const inUse = useRef<Element>(null)
 
   // A message held at the bottom of the window moves above the control in use instead of covering it.
+  // One too tall to leave the controls enough room stays in its place, and the page scrolls to it.
   useLayoutEffect(() => {
     if (!message) return
     const place = () => {
+      slot.current!.toggleAttribute('data-tight', slot.current!.offsetHeight > innerHeight / 5)
       const control = inUse.current!.getBoundingClientRect()
       const covered = innerHeight - control.bottom < slot.current!.offsetHeight + 2 * EDGE
       slot.current!.style.bottom = `${covered && control.top < innerHeight ? innerHeight - control.top + EDGE : EDGE}px`
@@ -48,6 +50,7 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
     }
     const panel = section.current!
     place()
+    if (slot.current!.hasAttribute('data-tight')) slot.current!.firstElementChild!.scrollIntoView({ block: 'nearest' })
     panel.addEventListener('focusin', follow)
     window.addEventListener('scroll', place, { passive: true })
     window.addEventListener('resize', place)

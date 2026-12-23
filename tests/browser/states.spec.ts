@@ -254,3 +254,102 @@ for (const [width, height, text] of [[1280, 720, 100], [1366, 768, 100], [1440, 
     })
   }
 }
+
+for (const [width, height, text] of [
+  [320, 640, 100], [320, 640, 150], [320, 640, 175], [320, 640, 200], [390, 664, 200], [320, 400, 200],
+]) {
+  // Where enlarged text leaves too little room, a click may scroll the page to show the message.
+  // The tests above check that nothing moves in larger windows or at normal text size.
+  // Not covered: at 1280×720 with text at 200%, Download PNG can't be scrolled fully clear after Copy PNG.
+  test(`every export control stays usable while a message shows at ${width}×${height}, text ${text}%`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width, height })
+    await designs.passing(page)
+    await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%` }, text)
+    await set(page, { copy: 'deny' })
+    for (const [name, message] of [['Copy PNG', DENIED], ['Download PNG', 'PNG downloaded.'], ['Download SVG', 'SVG downloaded.']]) {
+      const found = await page.evaluate(async (name) => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+        const clear = (element: Element) => {
+          const { left, top, right, bottom } = element.getBoundingClientRect()
+          if (top < 0 || bottom > innerHeight) return false
+          return [0.02, 0.5, 0.98].every((x) => [0.02, 0.25, 0.5, 0.75, 0.98].every((y) =>
+            element.contains(document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y))))
+        }
+        const button = [...document.querySelectorAll<HTMLElement>('.export button')].find(({ textContent }) => textContent === name)!
+        const problems: string[] = []
+        // The button just inside the bottom edge, in the middle, and as high as it can be seen.
+        const box = button.getBoundingClientRect()
+        const lowest = scrollY + box.bottom - innerHeight + 2
+        let highest = lowest
+        for (let top = lowest; top < lowest + innerHeight; top += 4) {
+          scrollTo(0, top)
+          await frame()
+          if (clear(button)) highest = top
+        }
+        for (const top of [lowest, (lowest + highest) / 2, highest]) {
+          scrollTo(0, top)
+          await frame()
+          button.focus({ preventScroll: true })
+          button.click()
+          do await frame()
+          while (!document.querySelector('.export .result'))
+          await frame()
+          if (!clear(document.querySelector('.export .result')!)) problems.push(`message hidden after a click at ${Math.round(top - lowest)}`)
+          if (document.activeElement !== button) problems.push('focus moved')
+          // At 400px high, the enlarged buttons and message are taller than the window.
+          if (innerHeight > 400 && !clear(button)) problems.push(`button covered after a click at ${Math.round(top - lowest)}`)
+          for (const control of document.querySelectorAll('.export label, .export button')) {
+            // From just inside the bottom edge to the top edge.
+            const { top, bottom } = control.getBoundingClientRect()
+            const end = scrollY + top
+            let next = scrollY + bottom - innerHeight
+            let reached = false
+            while (!reached && next <= end) {
+              scrollTo(0, next)
+              await frame()
+              reached = clear(control)
+              next += 4
+            }
+            if (!reached) problems.push(`${control.textContent} cannot be reached`)
+          }
+        }
+        return problems
+      }, name)
+      expect(found, name).toEqual([])
+      await expect(page.locator('.export .result')).toHaveText(message)
+    }
+    // A real click, which only succeeds where nothing covers the button.
+    await page.getByRole('button', { name: 'Copy PNG' }).click()
+    await expect(page.locator('.export .result')).toHaveText(DENIED)
+    await page.getByRole('button', { name: 'Download PNG' }).click()
+    await expect(page.locator('.export .result')).toHaveText('PNG downloaded.')
+  })
+}
+
+for (const [width, height] of [[1280, 720], [1440, 900], [1440, 1200]]) {
+  test(`moving focus back to PNG size keeps it clear of the preview at ${width}×${height}, text 200%`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width, height })
+    await designs.passing(page)
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+    await expect(page.locator('.proof')).not.toHaveClass(/fits/)
+    const size = page.getByRole('group', { name: 'PNG size' }).getByLabel('1024 px')
+    const covered: string[] = []
+    for (let below = 0; below <= 160; below += 8) {
+      await page.getByRole('button', { name: 'Download PNG' }).focus()
+      // The option starts partly or fully behind the preview.
+      await size.evaluate((option, below) => {
+        scrollBy(0, option.getBoundingClientRect().top - document.querySelector('.sheet')!.getBoundingClientRect().bottom + below)
+      }, below)
+      // Safari only tabs to options while Option is held.
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab')
+      await expect(size).toBeFocused()
+      const hidden = await size.evaluate(async (option) => {
+        for (let count = 0; count < 3; count++) await new Promise((resolve) => requestAnimationFrame(resolve))
+        return document.querySelector('.sheet')!.getBoundingClientRect().bottom - option.getBoundingClientRect().top
+      })
+      if (hidden > 0) covered.push(`${Math.round(hidden)}px, starting ${below}px behind`)
+    }
+    expect(covered).toEqual([])
+  })
+}
