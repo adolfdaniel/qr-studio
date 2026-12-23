@@ -23,7 +23,7 @@ export default defineConfig({
     {
       name: 'webkit',
       testDir: './tests/browser',
-      testMatch: ['logo.spec.ts', 'export.spec.ts'],
+      testMatch: ['logo.spec.ts', 'export.spec.ts', 'stability.spec.ts'],
       use: { browserName: 'webkit', viewport: { width: 1280, height: 900 } },
     },
   ],

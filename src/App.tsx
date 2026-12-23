@@ -163,7 +163,7 @@ export function App() {
         {/* On small screens CSS moves the sheet above the controls. It holds nothing focusable. */}
         <div ref={proof} className={fits ? 'proof fits' : 'proof'}>
           <ProofSheet design={design} style={style} />
-          <ProofNotes design={design} style={style} scan={scan} scanMessage={scanMessage} prompt={prompt} />
+          <ProofNotes design={design} style={style} scan={scan} scanMessage={scanMessage} hasLogo={!!logo} prompt={prompt} />
           <ExportPanel
             design={design}
             revision={revision}

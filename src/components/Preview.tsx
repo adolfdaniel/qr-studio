@@ -34,6 +34,7 @@ type SheetProps = { design: Design | null; style: Style }
 type NotesProps = SheetProps & {
   scan: ScanStatus | null
   scanMessage: string | null
+  hasLogo: boolean
   /** What to do while there is no code. */
   prompt: string
 }
@@ -56,7 +57,7 @@ export function ProofSheet({ design, style }: SheetProps) {
   )
 }
 
-export function ProofNotes({ design, style, scan, scanMessage, prompt }: NotesProps) {
+export function ProofNotes({ design, style, scan, scanMessage, hasLogo, prompt }: NotesProps) {
   if (!design) {
     return (
       <div className="notes">
@@ -80,7 +81,7 @@ export function ProofNotes({ design, style, scan, scanMessage, prompt }: NotesPr
         </span>
       </div>
       {scan && (
-        <p className={`scan ${scan}`}>
+        <p className={`scan ${scan}`} data-pass={scanText.pass} data-fail={failureAdvice(design, style, hasLogo)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d={marks[scan]} /></svg>
           <span>{scanMessage}</span>
         </p>

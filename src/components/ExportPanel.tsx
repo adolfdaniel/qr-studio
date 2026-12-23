@@ -55,8 +55,8 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
         <button {...state} onClick={() => run((current) => downloadSvg(current, isCurrent), 'SVG downloaded.')}>Download SVG</button>
         <button {...state} onClick={() => run((current) => copyPng(current, pixels, isCurrent), 'PNG copied.')}>Copy PNG</button>
       </div>
-      {busy && <p className="message">Preparing…</p>}
-      {result?.revision === revision && <p className="message result">{result.text}</p>}
+      {busy && <p className="message export-message">Preparing…</p>}
+      {result?.revision === revision && <p className="message result export-message">{result.text}</p>}
     </section>
   )
 }

@@ -175,12 +175,19 @@ footer {
   }
 }
 
+/* Both possible results take up room unseen, so the height is the same during and after a check. */
 .scan {
-  display: flex;
-  gap: 0.625rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.625rem;
+
+  &::before { content: attr(data-pass); }
+  &::after { content: attr(data-fail); font-weight: 600; }
+  &::before, &::after { visibility: hidden; }
+  &::before, &::after, & span { grid-area: 1 / 2; }
 
   & svg {
-    flex: none;
+    grid-area: 1 / 1;
     width: 1.5rem;
     height: 1.5rem;
     padding: 0.1875rem;
@@ -406,7 +413,17 @@ button {
   }
 
   .sheet { height: auto; padding: var(--margin); }
-  .export { padding-bottom: 0.5rem; }
+
+  /* Messages go beside the heading, so an export doesn't change the height either. */
+  .export {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(2.25rem, auto);
+    padding-bottom: 0.5rem;
+
+    & > * { grid-column: 1 / -1; }
+    & > h2, & > .export-message { grid-area: 1 / 1; align-self: center; }
+    & > .export-message { grid-column: 2; text-align: right; line-height: 1.2; }
+  }
 }
 
 /* Headings move beside their controls only when enlarged text leaves room for both. */

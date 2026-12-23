@@ -9,7 +9,17 @@ const LOCAL_NUMBER_HINT = 'Add + and the country code so this works from other c
 
 /** In +44 (0)20 the (0) is only dialled inside the country, so the full number must not contain it.
  * Italian (+39, also used by the Vatican) and San Marino (+378) numbers keep their zero. */
-const trunkZero = /^([\s(]*\+\s*(?!(?:39|378)(?!\d))\d{1,3}[\s).\p{Pd}]*)\(\s*0\s*\)/u
+const TRUNK_ZERO = /\(\s*0\s*\)/
+const KEEPS_ZERO = ['+39', '+378']
+
+const stripFormatting = (number: string) => number.replace(/[\s()[\].\p{Pd}]/gu, '')
+
+function normalisePhone(input: string): string {
+  const zero = TRUNK_ZERO.exec(input)
+  const before = zero && stripFormatting(input.slice(0, zero.index))
+  if (!before || !/^\+\d{1,3}$/.test(before) || KEEPS_ZERO.includes(before)) return stripFormatting(input)
+  return before + stripFormatting(input.slice(zero.index + zero[0].length))
+}
 
 type Check = { value: string; error?: string; hint?: string }
 
@@ -31,7 +41,7 @@ function checkPhone(input: string): Check {
   if (/\d.*[x#,]/is.test(input)) {
     return { value: input, error: "Extensions aren't supported. Enter the main number only." }
   }
-  const value = input.replace(trunkZero, '$1').replace(/[\s()[\].\p{Pd}]/gu, '')
+  const value = normalisePhone(input)
   if (!/^\+?\d{3,15}$/.test(value)) {
     return { value, error: 'Enter a phone number with 3 to 15 digits, like +44 20 7946 0000.' }
   }
