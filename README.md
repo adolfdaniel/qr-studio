@@ -39,7 +39,7 @@ Two limits to know about:
 **Content**
 
 - Local phone numbers are used as you enter them, without `phone-context`, so they may not work from other countries. Start with `+` and the country code to avoid that. Extensions aren't supported.
-- In a number like `+44 (0)20 7946 0958`, the `(0)` is left out, because it is only dialled inside the country. In the few countries that keep the zero, such as Italy, enter it without brackets.
+- In a number like `+44 (0)20 7946 0958`, the `(0)` is left out, because it is only dialled inside the country.
 - Wi-Fi names can be up to 32 bytes and WPA passwords 8 to 63 bytes, or exactly 64 hex digits. Accented and non-Latin characters count as more than one byte.
 - Quoted email addresses, such as `"a b"@example.com`, aren't supported.
 - Text is stored as UTF-8 without an ECI marker. Some older scanners may show non-English text incorrectly.

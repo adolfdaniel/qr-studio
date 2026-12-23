@@ -7,8 +7,9 @@ const INVALID_EMAIL = 'Enter a full email address, like name@example.com.'
 const BYTES_NOTE = 'Accented and non-Latin characters count as more than one.'
 const LOCAL_NUMBER_HINT = 'Add + and the country code so this works from other countries.'
 
-/** In +44 (0)20 the (0) is only dialled inside the country, so the full number must not contain it. */
-const trunkZero = /^([\s(]*\+\s*\d{1,3}[\s).\p{Pd}]*)\(\s*0\s*\)/u
+/** In +44 (0)20 the (0) is only dialled inside the country, so the full number must not contain it.
+ * Italian (+39, also used by the Vatican) and San Marino (+378) numbers keep their zero. */
+const trunkZero = /^([\s(]*\+\s*(?!(?:39|378)(?!\d))\d{1,3}[\s).\p{Pd}]*)\(\s*0\s*\)/u
 
 type Check = { value: string; error?: string; hint?: string }
 
