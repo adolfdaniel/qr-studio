@@ -57,3 +57,36 @@ for (const [width, height] of [[320, 640], [320, 400], [640, 360], [1280, 500], 
     })
   }
 }
+
+test('an export message never covers the focused control', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('./')
+  await enterText(page, 'https://example.com/')
+  await addLogo(page)
+  await page.getByLabel('Transparent background').check()
+  const primary = page.getByRole('button', { name: 'Download PNG' })
+  // Puts the clicked button just above the bottom edge, so the message has to go over other controls.
+  await primary.evaluate((button) => scrollBy(0, button.getBoundingClientRect().bottom - innerHeight + 4))
+  await primary.click()
+  await expect(page.locator('.export .result')).toHaveText('PNG downloaded.')
+  const overlap = () => page.evaluate(async () => {
+    for (let count = 0; count < 3; count++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    const control = document.activeElement!.getBoundingClientRect()
+    const message = document.querySelector('.export .result')!.getBoundingClientRect()
+    return control.bottom > message.top && control.top < message.bottom
+  })
+  expect(await overlap()).toBe(false)
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key)
+    expect(await overlap(), key).toBe(false)
+  }
+  await primary.focus()
+  for (let step = 0; step < 12; step++) {
+    await page.evaluate(() => scrollBy(0, 15))
+    expect(await overlap(), `scrolled ${step}`).toBe(false)
+  }
+  // By now it is back in its own place, clear of every button.
+  expect(await page.evaluate(() =>
+    document.querySelector('.export .result')!.getBoundingClientRect().top - document.querySelector('.buttons')!.getBoundingClientRect().bottom,
+  )).toBeGreaterThan(0)
+})

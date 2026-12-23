@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { copyPng, downloadPng, downloadSvg, type ExportOutcome, type IsCurrent } from '../raster.ts'
 import { isPngTooSmall } from '../safety.ts'
 import type { Design } from '../types.ts'
@@ -12,6 +12,8 @@ const failures: Record<Exclude<ExportOutcome, 'done'>, string> = {
   unavailable: "Copying isn't available here. Download the PNG instead.",
   failed: "The PNG couldn't be created. Try a smaller size.",
 }
+
+const EDGE = 8
 
 type Props = {
   design: Design | null
@@ -27,8 +29,38 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ text: string; revision: number } | null>(null)
 
-  async function run(start: (design: Design) => ExportOutcome | Promise<ExportOutcome>, success: string) {
+  const message = busy ? 'Preparing…' : result?.revision === revision ? result.text : null
+  const section = useRef<HTMLElement>(null)
+  const slot = useRef<HTMLDivElement>(null)
+  const inUse = useRef<Element>(null)
+
+  // A message held at the bottom of the window moves above the control in use instead of covering it.
+  useLayoutEffect(() => {
+    if (!message) return
+    const place = () => {
+      const control = inUse.current!.getBoundingClientRect()
+      const covered = innerHeight - control.bottom < slot.current!.offsetHeight + 2 * EDGE
+      slot.current!.style.bottom = `${covered && control.top < innerHeight ? innerHeight - control.top + EDGE : EDGE}px`
+    }
+    const follow = ({ target }: FocusEvent) => {
+      inUse.current = target as Element
+      place()
+    }
+    const panel = section.current!
+    place()
+    panel.addEventListener('focusin', follow)
+    window.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    return () => {
+      panel.removeEventListener('focusin', follow)
+      window.removeEventListener('scroll', place)
+      window.removeEventListener('resize', place)
+    }
+  }, [message])
+
+  async function run(button: Element, start: (design: Design) => ExportOutcome | Promise<ExportOutcome>, success: string) {
     if (!design || busy) return
+    inUse.current = button
     setBusy(true)
     setResult(null)
     const outcome = await start(design)
@@ -42,21 +74,22 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
   const state = { type: 'button', disabled: !design, 'aria-disabled': busy || undefined } as const
 
   return (
-    <section className="export" aria-labelledby="export-heading">
+    <section ref={section} className="export" aria-labelledby="export-heading">
       <h2 id="export-heading">Export</h2>
       <Choice legend="PNG size" value={pixels} options={sizes} onChange={(value) => setPixels(value)} />
       {design && isPngTooSmall(pixels, design.matrix.size, quietZone) && (
         <p className="message">This size leaves under 4 pixels per module. Choose a larger one for this code.</p>
       )}
       <div className="buttons">
-        <button {...state} className="primary" onClick={() => run((current) => downloadPng(current, pixels, isCurrent), 'PNG downloaded.')}>
+        <button {...state} className="primary" onClick={({ currentTarget }) => run(currentTarget, (current) => downloadPng(current, pixels, isCurrent), 'PNG downloaded.')}>
           Download PNG
         </button>
-        <button {...state} onClick={() => run((current) => downloadSvg(current, isCurrent), 'SVG downloaded.')}>Download SVG</button>
-        <button {...state} onClick={() => run((current) => copyPng(current, pixels, isCurrent), 'PNG copied.')}>Copy PNG</button>
+        <button {...state} onClick={({ currentTarget }) => run(currentTarget, (current) => downloadSvg(current, isCurrent), 'SVG downloaded.')}>Download SVG</button>
+        <button {...state} onClick={({ currentTarget }) => run(currentTarget, (current) => copyPng(current, pixels, isCurrent), 'PNG copied.')}>Copy PNG</button>
       </div>
-      {busy && <p className="message export-message">Preparing…</p>}
-      {result?.revision === revision && <p className="message result export-message">{result.text}</p>}
+      <div ref={slot} className="export-message" data-longest={failures['done-outdated']}>
+        {message && <p className={busy ? undefined : 'result'}>{message}</p>}
+      </div>
     </section>
   )
 }
