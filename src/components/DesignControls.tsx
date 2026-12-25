@@ -24,6 +24,8 @@ const levels: { value: CorrectionLevel; label: string }[] = [
   { value: 'H', label: 'H, highest' },
 ]
 
+const firstCornerColor = '#a32a14'
+
 type Props = { style: Style; correctionRaised: boolean; onChange(change: Partial<Style>): void }
 
 export function DesignControls({ style, correctionRaised, onChange }: Props) {
@@ -88,11 +90,15 @@ export function DesignControls({ style, correctionRaised, onChange }: Props) {
           <div className="grid">
             <Check
               label="Separate corner colour" checked={style.cornerColor !== null}
-              onChange={(on) => onChange({ cornerColor: on ? '#a32a14' : null })}
+              onChange={(on) => onChange({ cornerColor: on ? firstCornerColor : null })}
             />
-            {style.cornerColor && (
-              <ColorField label="Corner colour" value={style.cornerColor} onChange={(cornerColor) => onChange({ cornerColor })} />
-            )}
+            {/* Stays in the page so CSS can keep its room, or the proof jumps when the controls get shorter. */}
+            <div className="corner-colour" hidden={!style.cornerColor}>
+              <ColorField
+                key={String(!!style.cornerColor)} label="Corner colour" value={style.cornerColor ?? firstCornerColor}
+                onChange={(cornerColor) => onChange({ cornerColor })}
+              />
+            </div>
           </div>
           <div className="grid">
             <Check

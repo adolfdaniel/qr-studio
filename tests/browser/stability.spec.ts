@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterText, pick, scan } from './helpers.ts'
+import { enterText, pick, scan, useWideFont } from './helpers.ts'
 
 /** Clicks a control and returns how far the export controls moved, sampled every frame, until `settled` matches. */
 const movement = (page: Page, control: string, settled: string) => page.evaluate(async ([control, settled]) => {
@@ -27,13 +27,14 @@ const range = (from: number, to: number, step: number) =>
 const SETTLED = '.scan:not(.checking)'
 
 for (const width of [1280, 1440]) {
-  for (const design of ['transparent', 'transparent, quiet zone 3', 'failing']) {
+  for (const design of ['transparent', 'transparent, wide font', 'transparent, quiet zone 3', 'failing']) {
     test(`a scan does not move the export controls at ${width} wide, ${design}`, async ({ page, browserName }) => {
       test.setTimeout(90_000)
       await page.goto('./')
+      if (design.includes('wide font')) await useWideFont(page)
       await enterText(page, 'https://example.com/a')
       await page.getByLabel('Transparent background').check()
-      if (design !== 'transparent') await page.getByLabel('Quiet zone').fill('3')
+      if (design === 'transparent, quiet zone 3' || design === 'failing') await page.getByLabel('Quiet zone').fill('3')
       if (design === 'failing') {
         await page.getByLabel('Code colour', { exact: true }).fill('#fafafa')
         await pick(page, 'Dots', 'Dots')
@@ -41,7 +42,7 @@ for (const width of [1280, 1440]) {
       }
       const moved: string[] = []
       // The steps are smaller than a line of text, the least a change in wrapping can add.
-      for (const height of browserName === 'webkit' ? [800, 832, 864, 880] : range(720, 960, 16)) {
+      for (const height of browserName === 'webkit' ? [800, 832, 864, 880, 1008, 1040] : range(720, 1040, 16)) {
         await page.setViewportSize({ width, height })
         await expect(page.locator(SETTLED)).toBeVisible()
         const distance = await movement(page, 'Separate corner colour', SETTLED)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterText, PASS, pick, scan, showAllWarnings, UNAVAILABLE } from './helpers.ts'
+import { enterText, PASS, pick, scan, showAllWarnings, UNAVAILABLE, useWideFont } from './helpers.ts'
 
 const DENIED = "Copying isn't available here. Download the PNG instead."
 
@@ -230,11 +230,14 @@ const clickEverywhere = (page: Page, name: string) => page.evaluate(async (name)
   return { count: positions.length, problems }
 }, name)
 
-for (const [width, height, text] of [[1280, 720, 100], [1366, 768, 100], [1440, 900, 100], [1280, 720, 200], [1280, 640, 100], [320, 640, 100]]) {
+for (const [width, height, text, font] of [
+  [1280, 720, 100], [1366, 768, 100], [1440, 900, 100], [1280, 720, 200], [1280, 720, 200, ', wide font'], [1280, 640, 100], [320, 640, 100],
+] as [number, number, number, string?][]) {
   for (const design of ['transparent', 'all warnings']) {
-    test(`export messages are visible wherever a button is clicked at ${width}×${height}, text ${text}%, ${design}`, async ({ page }) => {
+    test(`export messages are visible wherever a button is clicked at ${width}×${height}, text ${text}%, ${design}${font ?? ''}`, async ({ page }) => {
       test.setTimeout(90_000)
       await page.setViewportSize({ width, height })
+      if (font) await useWideFont(page)
       await enterText(page, 'https://example.com/')
       if (design === 'transparent') await page.getByLabel('Transparent background').check()
       else await showAllWarnings(page)
@@ -255,15 +258,16 @@ for (const [width, height, text] of [[1280, 720, 100], [1366, 768, 100], [1440, 
   }
 }
 
-for (const [width, height, text] of [
-  [320, 640, 100], [320, 640, 150], [320, 640, 175], [320, 640, 200], [390, 664, 200], [320, 400, 200],
-]) {
+for (const [width, height, text, font] of [
+  [320, 640, 100], [320, 640, 150], [320, 640, 175], [320, 640, 200], [320, 640, 200, ', wide font'], [390, 664, 200], [320, 400, 200],
+] as [number, number, number, string?][]) {
   // Where enlarged text leaves too little room, a click may scroll the page to show the message.
   // The tests above check that nothing moves in larger windows or at normal text size.
   // Not covered: at 1280×720 with text at 200%, Download PNG can't be scrolled fully clear after Copy PNG.
-  test(`every export control stays usable while a message shows at ${width}×${height}, text ${text}%`, async ({ page }) => {
+  test(`every export control stays usable while a message shows at ${width}×${height}, text ${text}%${font ?? ''}`, async ({ page }) => {
     test.setTimeout(90_000)
     await page.setViewportSize({ width, height })
+    if (font) await useWideFont(page)
     await designs.passing(page)
     await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%` }, text)
     await set(page, { copy: 'deny' })

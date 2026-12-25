@@ -15,6 +15,11 @@ export const actionStatus = (page: Page) => page.getByRole('status', { name: 'Ac
 export const exportButtons = (page: Page) =>
   ['Download PNG', 'Download SVG', 'Copy PNG'].map((name) => page.getByRole('button', { name }))
 
+/** Stands in for the wide default fonts of some systems, such as DejaVu Sans on Linux. Every system has a wide monospace font.
+    Naming it twice stops browsers from making it smaller. */
+export const useWideFont = (page: Page) =>
+  page.evaluate(() => document.documentElement.style.setProperty('--sans', 'monospace, monospace'))
+
 export async function enterText(page: Page, text: string) {
   await page.getByLabel('Web address or text').fill(text)
 }
@@ -93,9 +98,9 @@ export async function showAllWarnings(page: Page) {
   await expect(page.locator('.warnings li')).toHaveCount(4)
 }
 
-/** Draws images side by side in the page and returns their RGBA pixels. */
-export function pixels(page: Page, source: string, side: number) {
-  return page.evaluate(async ([source, side]) => {
+/** Draws an image in the page and returns its RGBA pixels. They travel as text, because long lists of numbers are very slow. */
+export async function pixels(page: Page, source: string, side: number) {
+  const data = await page.evaluate(async ([source, side]) => {
     const image = new Image()
     image.src = source
     await image.decode()
@@ -103,8 +108,12 @@ export function pixels(page: Page, source: string, side: number) {
     canvas.width = canvas.height = side
     const context = canvas.getContext('2d')!
     context.drawImage(image, 0, 0, side, side)
-    return Array.from(context.getImageData(0, 0, side, side).data)
+    const bytes = context.getImageData(0, 0, side, side).data
+    let text = ''
+    for (let start = 0; start < bytes.length; start += 8192) text += String.fromCharCode(...bytes.subarray(start, start + 8192))
+    return btoa(text)
   }, [source, side] as const)
+  return Array.from(Buffer.from(data, 'base64'))
 }
 
 export const svgUrl = (svg: Buffer) => `data:image/svg+xml;base64,${svg.toString('base64')}`

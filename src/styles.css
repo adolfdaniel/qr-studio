@@ -224,7 +224,7 @@ footer {
 }
 
 .section, .section-body, .export { display: grid; gap: 1.25rem; align-content: start; }
-.section-body { gap: 1.5rem; min-width: 0; }
+.section-body { gap: 1.5rem; min-width: 0; container-type: inline-size; }
 .grid { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 .grid > .message { margin-top: -0.5rem; }
 .pair {
@@ -234,6 +234,13 @@ footer {
   align-items: start;
 
   & > button { justify-self: start; }
+}
+
+/* Beside the proof, where a pair fits side by side, the hidden field keeps its room, so its row is always equally tall. */
+@media (min-width: 60em) {
+  @container (min-width: 29.5rem) {
+    .corner-colour[hidden] { display: block; visibility: hidden; }
+  }
 }
 
 /* Controls */
@@ -388,7 +395,8 @@ button {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 0.625rem;
 
-  & button { padding-inline: 0.5rem; }
+  /* The height comes from min-height. A label that wraps in a wide font adds little, to leave room for the message. */
+  & button { padding: 0.25rem 0.5rem; line-height: 1.2; }
   & .primary { grid-column: 1 / -1; min-height: 3.25rem; }
 }
 

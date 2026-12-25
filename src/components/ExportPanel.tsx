@@ -36,10 +36,13 @@ export function ExportPanel({ design, revision, quietZone, isCurrent, latestRevi
 
   // A message held at the bottom of the window moves above the control in use instead of covering it.
   // One too tall to leave the controls enough room stays in its place, and the page scrolls to it.
+  // On wide screens four lines may still float. A fifth would hide most of the button above the one in use.
   useLayoutEffect(() => {
     if (!message) return
     const place = () => {
-      slot.current!.toggleAttribute('data-tight', slot.current!.offsetHeight > innerHeight / 5)
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const room = matchMedia('(min-width: 60em)').matches ? Math.min(innerHeight / 4, 6 * rem) : innerHeight / 5
+      slot.current!.toggleAttribute('data-tight', slot.current!.offsetHeight > room)
       const control = inUse.current!.getBoundingClientRect()
       const covered = innerHeight - control.bottom < slot.current!.offsetHeight + 2 * EDGE
       slot.current!.style.bottom = `${covered && control.top < innerHeight ? innerHeight - control.top + EDGE : EDGE}px`
